@@ -5,13 +5,10 @@ const boardRoutes = require("./routes/boardRoutes");
 const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/authRoutes");
 
-
 const app = express();
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
-
-
 
 // create HTTP + socket.io server
 const server = http.createServer(app);
@@ -27,7 +24,7 @@ app.set("io", io);
 // routes
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.path}`);
-  console.log('Content-Type:', req.get('Content-Type'));
+  console.log("Content-Type:", req.get("Content-Type"));
   next();
 });
 app.use("/boards", boardRoutes);
@@ -37,12 +34,60 @@ app.use("/auth", authRoutes);
 io.on("connection", (socket) => {
   console.log("✅ User connected:", socket.id);
 
-  // join board room
-  socket.on("join-board", ({ boardId, userId }) => {
-    socket.join(boardId);
-    console.log(`👤 User ${userId} joined room ${boardId}`);
+  socket.on("authenticate", ({ userId, userName }) => {
+    socket.userId = userId;
+    socket.userName = userName;
+    socket.join(`user-${userId}`);
+    console.log(`👤 ${userName} authenticated and joined personal room`);
+  });
 
-    io.to(boardId).emit("user-joined", { userId, boardId });
+  socket.on("join-board", ({ boardId }) => {
+    socket.join(`board-${boardId}`);
+    console.log(`👤 ${socket.userName} joined board ${boardId}`);
+
+    socket.to(`board-${boardId}`).emit("user-joined-board", {
+      userId: socket.userId,
+      userName: socket.userName,
+      boardId,
+    });
+  });
+
+  socket.on("leave-board", ({ boardId }) => {
+    socket.leave(`board-${boardId}`);
+    socket.to(`board-${boardId}`).emit("user-left-board", {
+      userId: socket.userId,
+      userName: socket.userName,
+      boardId,
+    });
+  });
+
+  // Real-time cursor tracking
+  socket.on("cursor-move", ({ boardId, x, y }) => {
+    socket.to(`board-${boardId}`).emit("user-cursor", {
+      userId: socket.userId,
+      userName: socket.userName,
+      x,
+      y,
+    });
+  });
+
+  // Card drag preview
+  socket.on("card-drag-start", ({ boardId, cardId }) => {
+    socket.to(`board-${boardId}`).emit("card-being-dragged", {
+      cardId,
+      draggedBy: socket.userName,
+    });
+  });
+
+  socket.on("card-drag-end", ({ boardId, cardId }) => {
+    socket.to(`board-${boardId}`).emit("card-drag-ended", {
+      cardId,
+      draggedBy: socket.userName,
+    });
+  });
+
+  socket.on("disconnect", () => {
+    console.log("❌ User disconnected:", socket.id);
   });
 });
 
