@@ -4,6 +4,7 @@ const boardController = require("../controllers/boardController");
 const { authenticateToken } = require('../middleware/auth');
 
 // POST /boards → create a new board
+
 router.post('/', authenticateToken, boardController.createBoard);
 router.get('/my-boards', authenticateToken, boardController.getUserBoards);
 router.get('/:boardId', authenticateToken, boardController.getBoardById);

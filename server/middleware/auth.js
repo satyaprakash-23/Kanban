@@ -9,12 +9,13 @@ const authenticateToken = async (req, res, next) => {
     if (!token) {
       return res.status(401).json({ error: 'Access denied. No token provided.' });
     }
-
+    console.log(token);
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
+     console.log(decoded);
     // Find user and attach to request
-    const user = await User.findByPk(decoded.userId);
+    const user = await User.findByPk(decoded.id);
+    console.log(user);
     if (!user) {
       return res.status(401).json({ error: 'Invalid token. User not found.' });
     }
